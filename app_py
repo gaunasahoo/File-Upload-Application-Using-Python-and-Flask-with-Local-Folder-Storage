@@ -1,0 +1,101 @@
+##Author:Goutam Sahoo
+##Version:1.0.1
+##Modified:04/06/2026
+from flask import Flask, request, render_template_string
+import pandas as pd
+import threading
+import webbrowser
+import os
+from werkzeug.utils import secure_filename
+
+app = Flask(__name__)
+
+# 1. Configured to your exact Windows path using a raw string (r"...")
+UPLOAD_FOLDER = r'C:\Users\exe_share_python_Flask'
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+
+# Ensure the targeted directory exists on your desktop
+if not os.path.exists(UPLOAD_FOLDER):
+    os.makedirs(UPLOAD_FOLDER)
+
+UPLOAD_PAGE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Excel Upload</title>
+</head>
+<body>
+    <h2>Upload Excel File</h2>
+
+    <form method="POST" action="/upload" enctype="multipart/form-data">
+        <input type="file" name="file" accept=".xlsx,.xls">
+        <input type="submit" value="Upload">
+    </form>
+
+    {% if message %}
+        <p style="color: red;">{{ message }}</p>
+    {% endif %}
+</body>
+</html>
+"""
+
+@app.route("/")
+def home():
+    return render_template_string(UPLOAD_PAGE)
+
+@app.route("/upload", methods=["POST"])
+def upload_file():
+    if "file" not in request.files:
+        return render_template_string(
+            UPLOAD_PAGE,
+            message="No file selected."
+        )
+
+    file = request.files["file"]
+
+    if file.filename == "":
+        return render_template_string(
+            UPLOAD_PAGE,
+            message="Please select an Excel file."
+        )
+
+    try:
+        # Sanitize filename
+        filename = secure_filename(file.filename)
+        
+        # Combine your custom path with the secure filename
+        file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        
+        # Save the file to C:\Users\Desktop\exe_share_python_Flask
+        file.save(file_path)
+
+        # Process the Excel data
+        df = pd.read_excel(file_path)
+
+        row_count = len(df)
+        col_count = len(df.columns)
+
+        return f"""
+        <h2>Upload & Storage Successful</h2>
+        <p><b>Saved To:</b> {file_path}</p>
+        <p><b>File Name:</b> {filename}</p>
+        <p><b>Rows:</b> {row_count}</p>
+        <p><b>Columns:</b> {col_count}</p>
+        <h3>Preview</h3>
+        {df.head().to_html()}
+        <br>
+        <a href="/">Upload Another File</a>
+        """
+
+    except Exception as e:
+        return render_template_string(
+            UPLOAD_PAGE,
+            message=f"Error processing file: {str(e)}"
+        )
+
+def open_browser():
+    webbrowser.open("http://127.0.0.1:5000")
+
+if __name__ == "__main__":
+    threading.Timer(2, open_browser).start()
+    app.run(host="127.0.0.1", port=5000, debug=False)
